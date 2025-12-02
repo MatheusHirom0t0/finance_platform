@@ -1,0 +1,623 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <title>Stock Prices Viewer (NASDAQ)</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+
+  <!-- Chart.js CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+  <style>
+    body {
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      margin: 0;
+      padding: 0;
+      background: #0f172a;
+      color: #e5e7eb;
+    }
+
+    .container {
+      max-width: 1000px;
+      margin: 0 auto;
+      padding: 24px 16px 40px;
+    }
+
+    h1 {
+      margin-bottom: 8px;
+      font-size: 24px;
+      font-weight: 600;
+      color: #f9fafb;
+    }
+
+    .subtitle {
+      color: #9ca3af;
+      font-size: 14px;
+      margin-bottom: 24px;
+    }
+
+    .card {
+      background: #020617;
+      border-radius: 12px;
+      padding: 16px 16px 20px;
+      margin-bottom: 20px;
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.4);
+      border: 1px solid #1f2937;
+    }
+
+    .form-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+      margin-bottom: 12px;
+    }
+
+    .form-row label {
+      font-size: 14px;
+      color: #d1d5db;
+    }
+
+    .ticker-input {
+      flex: 1;
+      min-width: 120px;
+      padding: 8px 10px;
+      border-radius: 8px;
+      border: 1px solid #374151;
+      background: #020617;
+      color: #e5e7eb;
+      font-size: 14px;
+      outline: none;
+    }
+
+    .ticker-input:focus {
+      border-color: #6366f1;
+      box-shadow: 0 0 0 1px rgba(99, 102, 241, 0.6);
+    }
+
+    .btn {
+      border: none;
+      border-radius: 999px;
+      padding: 8px 14px;
+      font-size: 13px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: transform 0.05s ease-out, box-shadow 0.1s ease-out, background 0.1s;
+      white-space: nowrap;
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, #4f46e5, #6366f1);
+      color: white;
+      box-shadow: 0 8px 18px rgba(79, 70, 229, 0.45);
+    }
+
+    .btn-secondary {
+      background: #111827;
+      color: #e5e7eb;
+      border: 1px solid #374151;
+    }
+
+    .btn:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 10px 20px rgba(0, 0, 0, 0.45);
+    }
+
+    .btn:active {
+      transform: translateY(0);
+      box-shadow: none;
+    }
+
+    .status {
+      font-size: 13px;
+      margin-top: 6px;
+      min-height: 18px;
+    }
+
+    .status-info {
+      color: #93c5fd;
+    }
+
+    .status-error {
+      color: #fca5a5;
+    }
+
+    .status-success {
+      color: #6ee7b7;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 10px;
+      font-size: 13px;
+    }
+
+    thead {
+      background: #020617;
+    }
+
+    th,
+    td {
+      padding: 6px 8px;
+      border-bottom: 1px solid #111827;
+      text-align: right;
+    }
+
+    th:first-child,
+    td:first-child {
+      text-align: left;
+    }
+
+    th {
+      font-weight: 600;
+      color: #e5e7eb;
+    }
+
+    tbody tr:nth-child(even) {
+      background: #020617;
+    }
+
+    .chart-container {
+      margin-top: 12px;
+    }
+
+    canvas {
+      max-height: 320px;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 11px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: #0f172a;
+      color: #9ca3af;
+      border: 1px solid #1f2937;
+    }
+
+    @media (max-width: 640px) {
+      .form-row {
+        flex-direction: column;
+        align-items: stretch;
+      }
+
+      .btn {
+        justify-content: center;
+        width: 100%;
+      }
+    }
+  </style>
+</head>
+
+<body>
+  <div class="container">
+    <h1>Stock Prices Viewer</h1>
+
+    <div class="card">
+      <div class="form-row">
+        <label for="ticker">Ticker</label>
+        <input id="ticker" class="ticker-input" type="text" placeholder="Ex: AAPL, MSFT, TSLA..." />
+        <button id="btn-fetch" class="btn btn-secondary">
+          🔎 Fetch (DB only)
+        </button>
+        <button id="btn-sync" class="btn btn-primary">
+          🔄 Sync & Fetch
+        </button>
+      </div>
+      <div class="status" id="status"></div>
+    </div>
+
+    <div class="card">
+      <h2 style="font-size:16px; margin:0 0 8px;">Price history</h2>
+      <div id="no-data" style="font-size:13px; color:#6b7280;">
+        No data loaded yet. Use <strong>Sync &amp; Fetch</strong> or <strong>Fetch (DB only)</strong>.
+      </div>
+
+      <div id="data-section" style="display:none;">
+        <div class="chart-container">
+          <canvas id="priceChart"></canvas>
+        </div>
+
+        <table>
+          <thead>
+            <tr>
+              <th>Date</th>
+              <th>Open</th>
+              <th>High</th>
+              <th>Low</th>
+              <th>Close</th>
+              <th>Volume</th>
+            </tr>
+          </thead>
+          <tbody id="priceTableBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- NOVA CARD: ASSETS REGISTRADOS -->
+    <div class="card">
+      <div class="form-row" style="margin-bottom: 8px;">
+        <h2 style="font-size:16px; margin:0; flex:1;">Registered assets</h2>
+        <button id="btn-load-assets" class="btn btn-secondary">
+          📜 Load assets
+        </button>
+      </div>
+      <div class="status" id="status-assets"></div>
+
+      <div id="no-assets" style="font-size:13px; color:#6b7280;">
+        No assets loaded yet. Click <strong>Load assets</strong> to see which tickers are registered in the database.
+      </div>
+
+      <div id="assets-section" style="display:none; margin-top: 8px;">
+        <table>
+          <thead>
+            <tr>
+              <th>ID</th>
+              <th>Ticker</th>
+            </tr>
+          </thead>
+          <tbody id="assetsTableBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const API_BASE_URL = ""; // same origin: "" → calls /prices/... and /assets...
+
+    const tickerInput = document.getElementById("ticker");
+    const btnFetch = document.getElementById("btn-fetch");
+    const btnSync = document.getElementById("btn-sync");
+    const statusEl = document.getElementById("status");
+    const noDataEl = document.getElementById("no-data");
+    const dataSectionEl = document.getElementById("data-section");
+    const tableBodyEl = document.getElementById("priceTableBody");
+    const chartCanvas = document.getElementById("priceChart");
+
+    const btnLoadAssets = document.getElementById("btn-load-assets");
+    const statusAssetsEl = document.getElementById("status-assets");
+    const noAssetsEl = document.getElementById("no-assets");
+    const assetsSectionEl = document.getElementById("assets-section");
+    const assetsTableBodyEl = document.getElementById("assetsTableBody");
+
+    let priceChart = null;
+
+    function setStatus(message, type = "info") {
+      statusEl.textContent = message || "";
+      statusEl.className = "status";
+      if (type === "info") statusEl.classList.add("status-info");
+      if (type === "error") statusEl.classList.add("status-error");
+      if (type === "success") statusEl.classList.add("status-success");
+    }
+
+    function setAssetsStatus(message, type = "info") {
+      statusAssetsEl.textContent = message || "";
+      statusAssetsEl.className = "status";
+      if (type === "info") statusAssetsEl.classList.add("status-info");
+      if (type === "error") statusAssetsEl.classList.add("status-error");
+      if (type === "success") statusAssetsEl.classList.add("status-success");
+    }
+
+    function normalizeTicker(raw) {
+      return (raw || "").trim().toUpperCase();
+    }
+
+    function renderTable(data) {
+      tableBodyEl.innerHTML = "";
+
+      data.forEach((row) => {
+        const tr = document.createElement("tr");
+
+        const dateTd = document.createElement("td");
+        dateTd.textContent = row.Date;
+
+        const openTd = document.createElement("td");
+        openTd.textContent = row.Open != null ? row.Open.toFixed(2) : "-";
+
+        const highTd = document.createElement("td");
+        highTd.textContent = row.High != null ? row.High.toFixed(2) : "-";
+
+        const lowTd = document.createElement("td");
+        lowTd.textContent = row.Low != null ? row.Low.toFixed(2) : "-";
+
+        const closeTd = document.createElement("td");
+        closeTd.textContent = row.Close != null ? row.Close.toFixed(2) : "-";
+
+        const volTd = document.createElement("td");
+        volTd.textContent = row.Volume ?? "-";
+
+        tr.appendChild(dateTd);
+        tr.appendChild(openTd);
+        tr.appendChild(highTd);
+        tr.appendChild(lowTd);
+        tr.appendChild(closeTd);
+        tr.appendChild(volTd);
+
+        tableBodyEl.appendChild(tr);
+      });
+    }
+
+    function renderChart(data, ticker) {
+      const labels = data.map((row) => row.Date);
+      const closePrices = data.map((row) => row.Close);
+
+      if (priceChart) {
+        priceChart.destroy();
+      }
+
+      priceChart = new Chart(chartCanvas, {
+        type: "line",
+        data: {
+          labels,
+          datasets: [
+            {
+              label: `${ticker} - Close`,
+              data: closePrices,
+              borderWidth: 2,
+              tension: 0.3,
+              pointRadius: 3,
+            },
+          ],
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          scales: {
+            x: {
+              ticks: {
+                color: "#9ca3af",
+              },
+              grid: {
+                color: "#111827",
+              },
+            },
+            y: {
+              ticks: {
+                color: "#9ca3af",
+              },
+              grid: {
+                color: "#111827",
+              },
+            },
+          },
+          plugins: {
+            legend: {
+              labels: {
+                color: "#e5e7eb",
+              },
+            },
+          },
+        },
+      });
+    }
+
+    function renderData(ticker, data) {
+      if (!data || data.length === 0) {
+        noDataEl.style.display = "block";
+        dataSectionEl.style.display = "none";
+        return;
+      }
+
+      noDataEl.style.display = "none";
+      dataSectionEl.style.display = "block";
+
+      renderTable(data);
+      renderChart(data, ticker);
+    }
+
+    // --------- helpers pra extrair mensagem de erro da API ---------
+
+    async function extractErrorMessage(resp, defaultMsg) {
+      try {
+        const contentType = resp.headers.get("content-type") || "";
+        if (contentType.includes("application/json")) {
+          const json = await resp.json();
+          const detail = json.detail ?? json;
+
+          if (typeof detail === "string") {
+            return detail;
+          }
+
+          const code = detail.error;
+          const msg = detail.message;
+
+          // Se tiver código e mensagem, pode customizar aqui:
+          if (code && msg) return `${code}: ${msg}`;
+          if (code) return code;
+          if (msg) return msg;
+
+          return JSON.stringify(detail);
+        } else {
+          const text = await resp.text();
+          return text || defaultMsg;
+        }
+      } catch (e) {
+        return defaultMsg;
+      }
+    }
+
+    // --------- chamadas à API ---------
+
+    async function fetchFromDb(ticker) {
+      const url = `${API_BASE_URL}/prices/${encodeURIComponent(ticker)}`;
+      const resp = await fetch(url);
+
+      if (!resp.ok) {
+        const msg = await extractErrorMessage(
+          resp,
+          `Error fetching from DB for "${ticker}".`
+        );
+        throw new Error(msg);
+      }
+
+      const json = await resp.json();
+      return json.data;
+    }
+
+    async function syncTicker(ticker) {
+      const url = `${API_BASE_URL}/prices/${encodeURIComponent(ticker)}/sync`;
+      const resp = await fetch(url, {
+        method: "POST",
+      });
+
+      if (!resp.ok) {
+        // aqui queremos enfatizar só o código, tipo TICKER_NOT_FOUND
+        let message = `Error syncing ticker "${ticker}".`;
+
+        try {
+          const contentType = resp.headers.get("content-type") || "";
+          if (contentType.includes("application/json")) {
+            const json = await resp.json();
+            const detail = json.detail ?? json;
+            const code = detail.error;
+            // se existir código, usamos só ele
+            if (code) {
+              message = code;
+            } else if (detail.message) {
+              message = detail.message;
+            }
+          } else {
+            const text = await resp.text();
+            if (text) message = text;
+          }
+        } catch (e) {
+          // fallback mantém a message default
+        }
+
+        throw new Error(message);
+      }
+
+      const json = await resp.json();
+      return json.data;
+    }
+
+    async function fetchAssets() {
+      const url = `${API_BASE_URL}/assets`;
+      const resp = await fetch(url);
+
+      if (!resp.ok) {
+        const msg = await extractErrorMessage(
+          resp,
+          "Error fetching assets."
+        );
+        throw new Error(msg);
+      }
+
+      const json = await resp.json();
+      return json;
+    }
+
+    function renderAssetsTable(assets) {
+      assetsTableBodyEl.innerHTML = "";
+
+      assets.forEach((asset) => {
+        const tr = document.createElement("tr");
+
+        const idTd = document.createElement("td");
+        idTd.textContent = asset.id;
+
+        const tickerTd = document.createElement("td");
+        tickerTd.textContent = asset.ticker;
+
+        // opcional: clicar no ticker preenche o input lá em cima
+        tickerTd.style.cursor = "pointer";
+        tickerTd.title = "Click to use this ticker above";
+        tickerTd.addEventListener("click", () => {
+          tickerInput.value = asset.ticker;
+        });
+
+        tr.appendChild(idTd);
+        tr.appendChild(tickerTd);
+
+        assetsTableBodyEl.appendChild(tr);
+      });
+    }
+
+    // --------- handlers de clique ---------
+
+    btnFetch.addEventListener("click", async () => {
+      const ticker = normalizeTicker(tickerInput.value);
+      if (!ticker) {
+        setStatus("Please enter a ticker symbol.", "error");
+        return;
+      }
+
+      setStatus(`Fetching "${ticker}" from database...`, "info");
+
+      try {
+        const data = await fetchFromDb(ticker);
+        renderData(ticker, data);
+        setStatus(`Loaded ${data.length} rows for "${ticker}" from database.`, "success");
+      } catch (err) {
+        console.error(err);
+        renderData(ticker, []);
+        setStatus(err.message || "Error fetching from database.", "error");
+      }
+    });
+
+    btnSync.addEventListener("click", async () => {
+      const ticker = normalizeTicker(tickerInput.value);
+      if (!ticker) {
+        setStatus("Please enter a ticker symbol.", "error");
+        return;
+      }
+
+      setStatus(`Syncing "${ticker}" with yfinance...`, "info");
+
+      try {
+        const data = await syncTicker(ticker);
+        renderData(ticker, data);
+        setStatus(
+          `Successfully synced and loaded ${data.length} rows for "${ticker}".`,
+          "success"
+        );
+      } catch (err) {
+        console.error(err);
+        renderData(ticker, []);
+        // aqui vai aparecer só "TICKER_NOT_FOUND" se vier do backend
+        setStatus(err.message || "Error syncing ticker.", "error");
+      }
+    });
+
+    btnLoadAssets.addEventListener("click", async () => {
+      setAssetsStatus("Loading assets from database...", "info");
+
+      try {
+        const assets = await fetchAssets();
+
+        if (!assets || assets.length === 0) {
+          assetsSectionEl.style.display = "none";
+          noAssetsEl.style.display = "block";
+          setAssetsStatus("No assets registered yet.", "info");
+          return;
+        }
+
+        noAssetsEl.style.display = "none";
+        assetsSectionEl.style.display = "block";
+
+        renderAssetsTable(assets);
+        setAssetsStatus(`Loaded ${assets.length} assets from database.`, "success");
+      } catch (err) {
+        console.error(err);
+        assetsSectionEl.style.display = "none";
+        noAssetsEl.style.display = "block";
+        setAssetsStatus(err.message || "Error fetching assets.", "error");
+      }
+    });
+
+    // Auto-uppercase ticker as user types
+    tickerInput.addEventListener("input", (e) => {
+      const pos = e.target.selectionStart;
+      e.target.value = e.target.value.toUpperCase();
+      e.target.setSelectionRange(pos, pos);
+    });
+  </script>
+</body>
+
+</html>

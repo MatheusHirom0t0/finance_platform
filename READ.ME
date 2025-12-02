@@ -1,0 +1,50 @@
+# Sistema de Coleta e Visualização de Preços de Ações (NASDAQ)
+
+1 - Para iniciar o projeto, crie o ambiente virtual:
+python3 -m venv .venv
+source .venv/bin/activate    # Linux/Mac
+.\.venv\Scripts\activate     # Windows
+
+2 - Instale as dependências:
+pip install -r requirements.txt
+
+3 - Rode a API:
+uvicorn main:app --reload
+
+4 - A API ficará disponível em:
+http://localhost:8000
+
+5 - Para abrir o front-end:
+http://localhost:8000/static/index.html
+
+6 - Observações importantes:
+- O arquivo stocks.db é criado automaticamente.
+- A rota /prices/{ticker} retorna apenas dados já salvos.
+- A rota /prices/{ticker}/sync atualiza os preços consultando a NASDAQ (via yfinance).
+
+///////////////////////////////////////////////
+                English Version
+///////////////////////////////////////////////
+
+
+1 - Create a virtual environment
+python3 -m venv .venv
+source .venv/bin/activate    # Linux/Mac
+.\.venv\Scripts\activate     # Windows
+
+2 - Install dependencies
+pip install -r requirements.txt
+
+3 - Run the API
+uvicorn main:app --reload
+
+4 - API available at
+http://localhost:8000
+
+5 - Open the front-end
+http://localhost:8000/static/index.html
+
+6 - Important notes
+- The stocks.db file is created automatically.
+- The /prices/{ticker} endpoint returns only stored price data.
+- The /prices/{ticker}/sync endpoint fetches fresh data from NASDAQ (via yfinance) and updates the database.
